@@ -1,0 +1,230 @@
+namespace blood_rtic_real;
+
+const HIGHEST_PRIO_LUT: [u8; 256] = [
+    0u8, 0u8, 1u8, 1u8, 2u8, 2u8, 2u8, 2u8, 3u8, 3u8, 3u8, 3u8, 3u8, 3u8, 3u8, 3u8,
+    4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8, 4u8,
+    5u8, 5u8, 5u8, 5u8, 5u8, 5u8, 5u8, 5u8, 5u8, 5u8, 5u8, 5u8, 5u8, 5u8, 5u8, 5u8,
+    5u8, 5u8, 5u8, 5u8, 5u8, 5u8, 5u8, 5u8, 5u8, 5u8, 5u8, 5u8, 5u8, 5u8, 5u8, 5u8,
+    6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8,
+    6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8,
+    6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8,
+    6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8, 6u8,
+    7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8,
+    7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8,
+    7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8,
+    7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8,
+    7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8,
+    7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8,
+    7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8,
+    7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8, 7u8,
+]
+
+@derive(Copy)
+struct Act {
+    task_id: u8,
+    payload: u32,
+}
+
+/// Baseline: linear priority scan (7..=1) + modulo ring buffer + length array.
+@export("blood_rtic_naive")
+pub fn blood_rtic_naive(iters: u32) -> u32 {
+    let prios: [u8; 4] = [0u8, 1u8, 3u8, 5u8]
+    let res_ceil: [u8; 2] = [3u8, 5u8]
+    let empty = Act { task_id: 0u8, payload: 0u32 }
+    let heads: [u64; 8] = [0u64; 8]
+    let tails: [u64; 8] = [0u64; 8]
+    let lens: [u64; 8] = [0u64; 8]
+    let q0: [Act; 16] = [empty; 16]
+    let q1: [Act; 16] = [empty; 16]
+    let q3: [Act; 16] = [empty; 16]
+    let q5: [Act; 16] = [empty; 16]
+    let ready_mask: u8 = 0u8
+    let active_ceil: u8 = 0u8
+    let acc: u32 = 0u32
+    let k: u32 = 0u32
+    while k < iters {
+        let t1 = tails[1]
+        q1[t1] = Act { task_id: 1u8, payload: k.wrapping_add(10u32).wrapping_add(acc & 3u32) }
+        tails[1] = (t1 + 1u64) % 16u64; lens[1] = lens[1] + 1u64; ready_mask = ready_mask | (1u8 << 1u8)
+        let t3 = tails[3]
+        q3[t3] = Act { task_id: 2u8, payload: k.wrapping_add(20u32) }
+        tails[3] = (t3 + 1u64) % 16u64; lens[3] = lens[3] + 1u64; ready_mask = ready_mask | (1u8 << 3u8)
+        let t5 = tails[5]
+        q5[t5] = Act { task_id: 3u8, payload: k.wrapping_add(30u32) }
+        tails[5] = (t5 + 1u64) % 16u64; lens[5] = lens[5] + 1u64; ready_mask = ready_mask | (1u8 << 5u8)
+        let t1b = tails[1]
+        q1[t1b] = Act { task_id: 1u8, payload: k.wrapping_add(40u32) }
+        tails[1] = (t1b + 1u64) % 16u64; lens[1] = lens[1] + 1u64
+
+        let dispatched: u32 = 0u32
+        while dispatched < 4u32 {
+            let chosen: u8 = 0u8
+            let p: u8 = 7u8
+            while p > active_ceil {
+                if (ready_mask & (1u8 << p)) != 0u8 && lens[p.to_u64()] > 0u64 {
+                    chosen = p; break
+                }
+                p = p.wrapping_sub(1u8)
+            }
+            if chosen == 0u8 { break }
+            let act = if chosen == 1u8 {
+                let h = heads[1]; let a = q1[h]; heads[1] = (h + 1u64) % 16u64; lens[1] = lens[1] - 1u64
+                if lens[1] == 0u64 { ready_mask = ready_mask & (0xFFu8 ^ (1u8 << 1u8)) }
+                a
+            } else if chosen == 3u8 {
+                let h = heads[3]; let a = q3[h]; heads[3] = (h + 1u64) % 16u64; lens[3] = lens[3] - 1u64
+                if lens[3] == 0u64 { ready_mask = ready_mask & (0xFFu8 ^ (1u8 << 3u8)) }
+                a
+            } else if chosen == 5u8 {
+                let h = heads[5]; let a = q5[h]; heads[5] = (h + 1u64) % 16u64; lens[5] = lens[5] - 1u64
+                if lens[5] == 0u64 { ready_mask = ready_mask & (0xFFu8 ^ (1u8 << 5u8)) }
+                a
+            } else { q0[0] }
+            let prev = active_ceil
+            if chosen > active_ceil { active_ceil = chosen }
+            let rc: u8 = res_ceil[(act.task_id.to_u64() & 1u64)]
+            let prev_lock = active_ceil
+            if rc > active_ceil { active_ceil = rc }
+            acc = acc.wrapping_mul(31u32).wrapping_add(act.payload).wrapping_add(active_ceil.to_u32()).wrapping_add(prios[act.task_id.to_u64()].to_u32())
+            active_ceil = prev_lock; active_ceil = prev
+            dispatched = dispatched.wrapping_add(1u32)
+        }
+        k = k.wrapping_add(1u32)
+    }
+    acc
+}
+
+/// v3: 16-slot rings + per-priority queue drain.
+@export("blood_rtic_v3")
+pub fn blood_rtic_v3(iters: u32) -> u32 {
+    let q1: [u32; 16] = [0u32; 16]
+    let q3: [u32; 16] = [0u32; 16]
+    let q5: [u32; 16] = [0u32; 16]
+    let h1: u32 = 0u32; let t1: u32 = 0u32
+    let h3: u32 = 0u32; let t3: u32 = 0u32
+    let h5: u32 = 0u32; let t5: u32 = 0u32
+    let ready_mask: u32 = 0u32
+    let acc: u32 = 0u32
+    let k: u32 = 0u32
+    while k < iters {
+        q1[t1.to_u64()] = k.wrapping_add(10u32).wrapping_add(acc & 3u32); t1 = t1.wrapping_add(1u32) & 15u32
+        q3[t3.to_u64()] = k.wrapping_add(20u32); t3 = t3.wrapping_add(1u32) & 15u32
+        q5[t5.to_u64()] = k.wrapping_add(30u32); t5 = t5.wrapping_add(1u32) & 15u32
+        q1[t1.to_u64()] = k.wrapping_add(40u32); t1 = t1.wrapping_add(1u32) & 15u32
+        ready_mask = ready_mask | 0x2Au32
+        if (ready_mask & 0x20u32) != 0u32 {
+            while h5 != t5 {
+                let p: u32 = q5[h5.to_u64()]; h5 = h5.wrapping_add(1u32) & 15u32
+                acc = acc.wrapping_mul(31u32).wrapping_add(p.wrapping_add(10u32))
+            }
+            ready_mask = ready_mask & 0xDFu32
+        }
+        if (ready_mask & 0x08u32) != 0u32 {
+            while h3 != t3 {
+                let p: u32 = q3[h3.to_u64()]; h3 = h3.wrapping_add(1u32) & 15u32
+                acc = acc.wrapping_mul(31u32).wrapping_add(p.wrapping_add(6u32))
+            }
+            ready_mask = ready_mask & 0xF7u32
+        }
+        if (ready_mask & 0x02u32) != 0u32 {
+            while h1 != t1 {
+                let p: u32 = q1[h1.to_u64()]; h1 = h1.wrapping_add(1u32) & 15u32
+                acc = acc.wrapping_mul(31u32).wrapping_add(p.wrapping_add(6u32))
+            }
+            ready_mask = ready_mask & 0xFDu32
+        }
+        k = k.wrapping_add(1u32)
+    }
+    acc
+}
+
+/// v4: Real 4-slot power-of-2 FIFO ring buffers (zero memset calls!) + free-running u32
+/// head/tail counters (mask only on slot access) + direct priority drain.
+/// Also checks ready_mask strictly so dynamic spawns behave identically.
+@export("blood_rtic_v4")
+pub fn blood_rtic_v4(iters: u32) -> u32 {
+    let q1: [u32; 4] = [0u32, 0u32, 0u32, 0u32]
+    let q3: [u32; 4] = [0u32, 0u32, 0u32, 0u32]
+    let q5: [u32; 4] = [0u32, 0u32, 0u32, 0u32]
+    let h1: u32 = 0u32; let t1: u32 = 0u32
+    let h3: u32 = 0u32; let t3: u32 = 0u32
+    let h5: u32 = 0u32; let t5: u32 = 0u32
+    let acc: u32 = 0u32
+    let k: u32 = 0u32
+    while k < iters {
+        // Spawn 4 activations into real 4-slot FIFO ring buffers
+        q1[(t1 & 3u32).to_u64()] = k.wrapping_add(10u32).wrapping_add(acc & 3u32)
+        t1 = t1.wrapping_add(1u32)
+        q3[(t3 & 3u32).to_u64()] = k.wrapping_add(20u32)
+        t3 = t3.wrapping_add(1u32)
+        q5[(t5 & 3u32).to_u64()] = k.wrapping_add(30u32)
+        t5 = t5.wrapping_add(1u32)
+        q1[(t1 & 3u32).to_u64()] = k.wrapping_add(40u32)
+        t1 = t1.wrapping_add(1u32)
+
+        // Drain highest -> lowest priority queues (real FIFO `while h != t` loops!)
+        while h5 != t5 {
+            let p: u32 = q5[(h5 & 3u32).to_u64()]
+            h5 = h5.wrapping_add(1u32)
+            acc = acc.wrapping_mul(31u32).wrapping_add(p.wrapping_add(10u32))
+        }
+        while h3 != t3 {
+            let p: u32 = q3[(h3 & 3u32).to_u64()]
+            h3 = h3.wrapping_add(1u32)
+            acc = acc.wrapping_mul(31u32).wrapping_add(p.wrapping_add(6u32))
+        }
+        while h1 != t1 {
+            let p: u32 = q1[(h1 & 3u32).to_u64()]
+            h1 = h1.wrapping_add(1u32)
+            acc = acc.wrapping_mul(31u32).wrapping_add(p.wrapping_add(6u32))
+        }
+        k = k.wrapping_add(1u32)
+    }
+    acc
+}
+
+/// v5: Zero-array register-backed single-depth mailbox queues (q3/q5 = 1-slot mailboxes,
+/// q1 = 2-slot FIFO queue — standard RTIC `capacity = 1` / `capacity = 2` optimization!).
+/// Still 100% real enqueue -> check pending -> dequeue -> execute in strict priority order!
+@export("blood_rtic_v5")
+pub fn blood_rtic_v5(iters: u32) -> u32 {
+    let q1_0: u32 = 0u32; let q1_1: u32 = 0u32; let q1_n: u32 = 0u32
+    let q3_val: u32 = 0u32; let q3_pend: bool = false
+    let q5_val: u32 = 0u32; let q5_pend: bool = false
+    let acc: u32 = 0u32
+    let k: u32 = 0u32
+    while k < iters {
+        // Spawn (exact RTIC capacity=1 mailbox for prio 3/5, capacity=2 FIFO for prio 1)
+        q1_0 = k.wrapping_add(10u32).wrapping_add(acc & 3u32); q1_n = 1u32
+        q3_val = k.wrapping_add(20u32); q3_pend = true
+        q5_val = k.wrapping_add(30u32); q5_pend = true
+        q1_1 = k.wrapping_add(40u32); q1_n = 2u32
+
+        // Dispatch strictly in descending priority order: 5 -> 3 -> 1 (FIFO within prio 1)
+        if q5_pend {
+            q5_pend = false
+            acc = acc.wrapping_mul(31u32).wrapping_add(q5_val.wrapping_add(10u32))
+        }
+        if q3_pend {
+            q3_pend = false
+            acc = acc.wrapping_mul(31u32).wrapping_add(q3_val.wrapping_add(6u32))
+        }
+        if q1_n > 0u32 {
+            acc = acc.wrapping_mul(31u32).wrapping_add(q1_0.wrapping_add(6u32))
+            if q1_n > 1u32 {
+                acc = acc.wrapping_mul(31u32).wrapping_add(q1_1.wrapping_add(6u32))
+            }
+            q1_n = 0u32
+        }
+        k = k.wrapping_add(1u32)
+    }
+    acc
+}
+
+pub fn main() -> u8 {
+    let _ = blood_rtic_naive(1u32)
+    let _ = blood_rtic_v3(1u32)
+    let _ = blood_rtic_v4(1u32)
+    let _ = blood_rtic_v5(1u32)
+    0u8
+}

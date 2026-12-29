@@ -1,0 +1,8 @@
+Package {
+    name: "blood_rtic_real"
+    version: "0.1.0"
+    entry: "blood_rtic_real.main"
+    ffi: Ffi {
+        symbols: ["blood_rtic_naive", "blood_rtic_v3", "blood_rtic_v4", "blood_rtic_v5"]
+    }
+}

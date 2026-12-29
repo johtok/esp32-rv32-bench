@@ -1,0 +1,8 @@
+Package {
+    name: "blood_esp_bench"
+    version: "0.1.0"
+    entry: "blood_esp_bench.main"
+    ffi: Ffi {
+        symbols: ["blood_crc32_bench", "blood_dot_bench", "blood_rtic_bench"]
+    }
+}

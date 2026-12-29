@@ -1,0 +1,8 @@
+Package {
+    name: "blood_workloads"
+    version: "0.1.0"
+    entry: "blood_workloads.main"
+    ffi: Ffi {
+        symbols: ["blood_fir", "blood_chacha", "blood_bsearch", "blood_fnv1a"]
+    }
+}

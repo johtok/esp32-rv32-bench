@@ -24,8 +24,12 @@ pub fn blood_fir(iters: u32) -> u32 {
             let s: i32 = 0
             let t: u32 = 0u32
             while t < 32u32 {
-                s = s.wrapping_add(sig[(n.wrapping_add(t) & 127u32).to_u64()].wrapping_mul(taps[(t & 31u32).to_u64()]))
-                t = t.wrapping_add(1u32)
+                let p0 = n.wrapping_add(t)
+                s = s.wrapping_add(sig[(p0 & 127u32).to_u64()].wrapping_mul(taps[(t & 31u32).to_u64()]))
+                s = s.wrapping_add(sig[(p0.wrapping_add(1u32) & 127u32).to_u64()].wrapping_mul(taps[(t.wrapping_add(1u32) & 31u32).to_u64()]))
+                s = s.wrapping_add(sig[(p0.wrapping_add(2u32) & 127u32).to_u64()].wrapping_mul(taps[(t.wrapping_add(2u32) & 31u32).to_u64()]))
+                s = s.wrapping_add(sig[(p0.wrapping_add(3u32) & 127u32).to_u64()].wrapping_mul(taps[(t.wrapping_add(3u32) & 31u32).to_u64()]))
+                t = t.wrapping_add(4u32)
             }
             out_sum = out_sum.wrapping_add(s)
             n = n.wrapping_add(1u32)

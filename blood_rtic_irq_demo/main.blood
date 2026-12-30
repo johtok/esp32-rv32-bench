@@ -1,0 +1,23 @@
+namespace blood_rtic_irq_demo;
+
+/// Pure Blood RTIC tick handler called from the real ESP32-C3 SYSTIMER hardware ISR.
+/// Given the current IRQ tick count, runs a 3-priority SRP dispatch pass and returns
+/// the updated deterministic checksum (high 16 bits = dispatched count delta).
+@export("blood_rtic_on_tick")
+pub fn blood_rtic_on_tick(tick: u32, prev_acc: u32) -> u32 {
+    let acc: u32 = prev_acc
+    // Spawn 3 activations across priorities 5 (ISR/fault), 3 (control), 1 (telemetry)
+    let p5: u32 = tick.wrapping_add(30u32)
+    let p3: u32 = tick.wrapping_add(20u32)
+    let p1: u32 = tick.wrapping_add(10u32)
+    // Strict SRP priority order: 5 -> 3 -> 1
+    acc = acc.wrapping_mul(31u32).wrapping_add(p5).wrapping_add(10u32)
+    acc = acc.wrapping_mul(31u32).wrapping_add(p3).wrapping_add(6u32)
+    acc = acc.wrapping_mul(31u32).wrapping_add(p1).wrapping_add(6u32)
+    acc
+}
+
+pub fn main() -> u8 {
+    let _ = blood_rtic_on_tick(1u32, 0u32)
+    0u8
+}

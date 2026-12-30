@@ -1,0 +1,8 @@
+Package {
+    name: "blood_rtic_irq_demo"
+    version: "0.1.0"
+    entry: "blood_rtic_irq_demo.main"
+    ffi: Ffi {
+        symbols: ["blood_rtic_on_tick"]
+    }
+}
